@@ -26,6 +26,7 @@ type ActorProfile struct {
 
 type PointsService struct{}
 
+
 func (s *PointsService) ApplyPointsChange(actor, target ActorProfile, delta int, reason string) error {
 	if delta == 0 || reason == "" {
 		return ErrEmptyReason
