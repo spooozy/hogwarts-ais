@@ -1,0 +1,56 @@
+name: Автосборка, тесты и документация
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получение кода репозитория
+        uses: actions/checkout@v4
+
+      - name: Установка Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Запуск автотестов Go (проверка качества и RBAC)
+        run: go test -v ./backend/...
+
+      - name: Генерация Markdown-документации из Go-кода (gomarkdoc)
+        run: |
+          go install github.com/princjef/gomarkdoc/cmd/gomarkdoc@latest
+          "$(go env GOPATH)/bin/gomarkdoc" -o docs/api.md ./backend/...
+
+      - name: Установка Sphinx и расширений
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install sphinx myst-parser sphinx-rtd-theme sphinxcontrib-mermaid
+
+      - name: Сборка HTML-портала документации (Sphinx)
+        run: sphinx-build -b html docs docs/_build/html
+
+      - name: Загрузка артефакта для GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/_build/html
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Публикация на GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
